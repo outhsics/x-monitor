@@ -1,0 +1,7 @@
+.env
+data.db
+server.log
+nohup.out
+__pycache__/
+*.pyc
+.DS_Store

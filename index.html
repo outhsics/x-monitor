@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X 清单监控 · AI Builders</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#12161f; --panel2:#171c27; --line:#232a38;
+    --text:#e6e9f0; --dim:#8b93a7; --acc:#4c8dff; --acc2:#7b5cff;
+    --green:#2fbf71; --red:#ff6b6b; --gold:#f5b942;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--bg); color:var(--text);
+       font:15px/1.65 -apple-system,"PingFang SC","Segoe UI",sans-serif;
+       overflow-wrap:anywhere;}
+  a{color:var(--acc); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:760px; margin:0 auto; padding:20px 14px 90px}
+  header h1{font-size:20px; display:flex; align-items:center; gap:9px}
+  header h1 .dot{width:9px;height:9px;border-radius:50%;background:var(--green); box-shadow:0 0 8px var(--green); flex-shrink:0}
+  .stats{display:flex; flex-wrap:wrap; gap:4px 14px; color:var(--dim); font-size:12.5px; margin-top:6px}
+  .stats b{color:var(--text)}
+  .toolbar{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:16px 0 10px}
+  .chip{background:var(--panel); border:1px solid var(--line); color:var(--dim); padding:5px 13px;
+        border-radius:99px; cursor:pointer; font-size:13px; user-select:none; white-space:nowrap}
+  .chip.on{background:var(--acc); border-color:var(--acc); color:#fff}
+  .chip.tog.on{background:var(--panel2); border-color:var(--acc); color:var(--acc)}
+  #search{flex:1; min-width:130px; background:var(--panel); border:1px solid var(--line); color:var(--text);
+          padding:7px 14px; border-radius:99px; outline:none; font-size:14px}
+  #search:focus{border-color:var(--acc)}
+  #btn-refresh{background:linear-gradient(135deg,var(--acc),var(--acc2)); border:none; color:#fff;
+               padding:8px 18px; border-radius:99px; cursor:pointer; font-size:13.5px; font-weight:600; white-space:nowrap}
+  #btn-refresh:disabled{opacity:.5; cursor:wait}
+  /* 作者筛选条 */
+  #author-bar{display:none; align-items:center; gap:8px; margin:0 0 12px; background:var(--panel2);
+              border:1px solid var(--line); border-radius:99px; padding:6px 8px 6px 14px; font-size:13px}
+  #author-bar .x{margin-left:auto; cursor:pointer; color:var(--dim); border:none; background:none;
+                 font-size:14px; padding:2px 8px}
+  /* 日期分组 */
+  .day{color:var(--dim); font-size:12.5px; font-weight:600; letter-spacing:.5px;
+       margin:18px 2px 8px; display:flex; align-items:center; gap:10px}
+  .day::after{content:""; flex:1; height:1px; background:var(--line)}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px}
+  .card:hover{border-color:#313b4f}
+  .head{display:flex; gap:11px; align-items:flex-start; min-width:0}
+  .avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#232b3d,#2c2237);
+          object-fit:cover; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+          font-weight:700; font-size:17px; color:#aab4d0; overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover}
+  .who{line-height:1.35; min-width:0}
+  .who .line1{display:flex; align-items:baseline; gap:7px; flex-wrap:wrap}
+  .who b{font-size:14.5px; cursor:pointer} .who b:hover{text-decoration:underline}
+  .who .h{color:var(--dim); font-size:13px; cursor:pointer}
+  .badge{display:inline-block; font-size:10.5px; padding:0 8px; border-radius:99px}
+  .b-大佬{background:#3b2f14; color:var(--gold)} .b-实战派{background:#12291c; color:var(--green)}
+  .b-信息源{background:#141d33; color:#7fa7ff} .b-来源{background:#2a1533; color:#cf8fff}
+  .b-官方{background:#262626; color:#bbb}
+  .badge.score{background:linear-gradient(135deg,#3b2f14,#33254a); color:var(--gold); font-weight:600}
+  .time{margin-left:auto; color:var(--dim); font-size:12px; white-space:nowrap; flex-shrink:0}
+  .rtline{margin:8px 0 0 53px; font-size:12.5px; color:var(--dim)}
+  .rtline b{color:#9fb6e8; font-weight:600}
+  .text{margin:7px 0 0 53px; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere}
+  .text a{word-break:break-all}
+  .pic{max-width:100%; max-height:420px; border-radius:10px; margin:10px 0 0 53px;
+       border:1px solid var(--line); display:block}
+  .meta{display:flex; gap:16px; margin:9px 0 0 53px; color:var(--dim); font-size:12px; flex-wrap:wrap}
+  .meta .open{margin-left:auto}
+  .empty{text-align:center; color:var(--dim); padding:60px 0}
+  /* 账号面板 */
+  #panel{position:fixed; top:0; right:-400px; width:min(380px,92vw); height:100vh; background:var(--panel);
+         border-left:1px solid var(--line); transition:right .25s; z-index:9; display:flex; flex-direction:column}
+  #panel.open{right:0}
+  #panel .phead{padding:14px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px}
+  #panel .phead .hint{color:var(--dim); font-size:11.5px}
+  #panel .phead button{margin-left:auto; background:none; border:none; color:var(--dim); font-size:18px; cursor:pointer}
+  #accts{overflow-y:auto; padding:10px; flex:1}
+  .acct{display:flex; align-items:center; gap:10px; padding:8px; border-radius:10px}
+  .acct:hover{background:var(--panel2)}
+  .acct .avatar{width:32px;height:32px;font-size:13px}
+  .acct .n{flex:1; line-height:1.3; min-width:0}
+  .acct .n b{font-size:13.5px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .acct .n span{font-size:11.5px; color:var(--dim)}
+  .switch{width:34px;height:19px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;flex-shrink:0}
+  .switch.on{background:var(--green)}
+  .switch i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.2s}
+  .switch.on i{left:17px}
+  .mini{background:var(--panel2); border:1px solid var(--line); color:var(--dim); font-size:11px;
+        padding:3px 9px; border-radius:99px; cursor:pointer}
+  .mini:hover{color:var(--text)}
+  #fab{position:fixed; right:18px; bottom:18px; background:var(--panel); border:1px solid var(--line);
+       color:var(--text); padding:9px 16px; border-radius:99px; cursor:pointer; font-size:13px; z-index:8;
+       box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  .toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%); background:var(--panel2);
+         border:1px solid var(--line); padding:9px 20px; border-radius:99px; font-size:13px; z-index:99}
+  .err{color:var(--red); font-size:11.5px}
+  /* 窄屏适配 */
+  @media (max-width:640px){
+    .wrap{padding:14px 10px 80px}
+    header h1{font-size:17px}
+    .text,.rtline,.meta{margin-left:0}
+    .pic{margin-left:0}
+    .who b{font-size:14px}
+    .avatar{width:38px;height:38px}
+    .meta{gap:12px}
+    #fab{right:12px; bottom:12px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="dot" id="dot"></span> X 清单监控 · AI Builders</h1>
+    <div class="stats" id="stats">加载中…</div>
+  </header>
+  <div class="toolbar">
+    <span class="chip on" data-r="7d">近 7 天</span>
+    <span class="chip" data-r="today">今天</span>
+    <span class="chip" data-r="3d">3 天</span>
+    <span class="chip" data-r="30d">30 天</span>
+    <span class="chip" data-r="all">全部</span>
+    <input id="search" placeholder="搜索内容或作者  ( / )">
+    <button id="btn-refresh">刷新</button>
+  </div>
+  <div class="toolbar" style="margin-top:0">
+    <span class="chip sort on" data-s="best" title="互动热度 + 内容量 + 原创,过滤灌水">⭐ 价值</span>
+    <span class="chip sort" data-s="hot">🔥 最热</span>
+    <span class="chip sort" data-s="time">🕒 最新</span>
+    <span class="chip tog on" id="tog-dry" title="隐藏转推和低价值短帖">✨ 只看干货</span>
+  </div>
+  <div id="author-bar">
+    <span>作者:<b id="author-name"></b></span>
+    <button class="x" id="author-clear" title="清除筛选">✕</button>
+  </div>
+  <div id="feed"><div class="empty">加载中…</div></div>
+</div>
+
+<button id="fab">📋 监控名单</button>
+<div id="panel">
+  <div class="phead"><b>监控名单</b><span class="hint">开关 = 每日抓取</span><button id="pclose">✕</button></div>
+  <div id="accts"></div>
+</div>
+
+<script>
+const state = { range:"7d", q:"", author:null, sort:"best", dry:true };
+const CATS = {"大佬":"★","实战派":"⚡","信息源":"📡","来源":"🧭","官方":"🏢"};
+let acctIndex = {};   // handle -> account row
+let $ = s => document.querySelector(s);
+
+async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+
+function relTime(iso){
+  let s = iso || "";
+  if (!/[Zz]$|[+-]\d\d:?\d\d$/.test(s)) s += "Z";
+  const d = new Date(s);
+  if (isNaN(d)) return "";
+  const sec = (Date.now() - d.getTime()) / 1000;
+  if (sec < 60) return "刚刚";
+  if (sec < 3600) return Math.floor(sec/60) + " 分钟前";
+  if (sec < 86400) return Math.floor(sec/3600) + " 小时前";
+  if (sec < 86400*30) return Math.floor(sec/86400) + " 天前";
+  return d.toLocaleDateString("zh-CN");
+}
+function dayLabel(iso){
+  let s = iso || "";
+  if (!/[Zz]$|[+-]\d\d:?\d\d$/.test(s)) s += "Z";
+  const d = new Date(s);
+  const now = new Date();
+  const one = x => x.toDateString();
+  if (one(d) === one(now)) return "今天";
+  const y = new Date(now); y.setDate(now.getDate()-1);
+  if (one(d) === one(y)) return "昨天";
+  return `${d.getMonth()+1}月${d.getDate()}日`;
+}
+function fmtN(n){
+  if (n == null || n === "") return "–";
+  if (n >= 10000) return (n/10000).toFixed(1) + "w";
+  if (n >= 1000) return (n/1000).toFixed(1) + "k";
+  return n;
+}
+/* 把 @提及 和链接变成可点击,其余保持纯文本 */
+function richText(el, text){
+  const re = /(https?:\/\/[^\s]+|@[A-Za-z0-9_]{2,15})/g;
+  let last = 0, m;
+  while ((m = re.exec(text))){
+    if (m.index > last) el.append(text.slice(last, m.index));
+    const tok = m[0];
+    if (tok.startsWith("@")){
+      const a = document.createElement("a");
+      a.href = "https://x.com/" + tok.slice(1); a.target = "_blank"; a.textContent = tok;
+      el.append(a);
+    } else {
+      const a = document.createElement("a");
+      a.href = tok; a.target = "_blank"; a.textContent = "🔗";
+      a.title = tok;
+      el.append(a);
+    }
+    last = m.index + tok.length;
+  }
+  if (last < text.length) el.append(text.slice(last));
+}
+function avatarEl(name, handle, url, size){
+  const box = document.createElement("div"); box.className = "avatar";
+  if (url){
+    const img = document.createElement("img"); img.src = url; img.loading = "lazy";
+    img.onerror = () => { img.remove(); box.textContent = (name||handle||"?")[0]; };
+    box.append(img);
+  } else box.textContent = (name||handle||"?")[0];
+  return box;
+}
+/* RT 前缀识别: "RT @xxx: 正文" */
+function splitRT(text){
+  const m = /^RT (@[A-Za-z0-9_]{2,15}): ?/.exec(text || "");
+  return m ? {by: m[1], body: text.slice(m[0].length)} : {by:null, body:text};
+}
+
+function renderStatus(st){
+  const last = st.last_refresh ? relTime(st.last_refresh) : "从未";
+  $("#dot").style.background = st.busy ? "var(--gold)" : "var(--green)";
+  $("#stats").innerHTML =
+    `每日跟踪 <b>${st.tracked}</b> 人 · 已收录 <b>${st.tweets}</b> 条 · 上次刷新 <b>${last}</b>` +
+    ` · 本月额度 <b>${st.quota_used}/${st.quota_limit}</b>` +
+    ` <span style="color:var(--dim)">(每天 09:00 自动抓取)</span>`;
+}
+const loadStatus = () => api("/api/status").then(renderStatus);
+
+function updateAuthorBar(){
+  const bar = $("#author-bar");
+  if (state.author){
+    const a = acctIndex[state.author];
+    $("#author-name").textContent = (a && (a.name || a.screen_name) || state.author);
+    bar.style.display = "flex";
+  } else bar.style.display = "none";
+}
+
+async function loadFeed(){
+  const p = new URLSearchParams({range:state.range, q:state.q,
+    sort:state.sort, quality: state.dry ? "dry" : "all"});
+  if (state.author) p.set("author", state.author);
+  const data = await api("/api/feed?" + p);
+  const feed = $("#feed");
+  feed.innerHTML = "";
+  if (!data.tweets.length){
+    feed.innerHTML = '<div class="empty">这个筛选条件下没有帖子。换个时间范围,或点「刷新」抓最新的。</div>';
+    return;
+  }
+  let lastDay = "";
+  for (const t of data.tweets){
+    const dl = dayLabel(t.created_at);
+    if (dl !== lastDay){
+      lastDay = dl;
+      const h = document.createElement("div"); h.className = "day"; h.textContent = dl;
+      feed.append(h);
+    }
+    const name = t.a_name || t.screen_name;
+    const cat = t.a_category || "";
+    const {by, body} = splitRT(t.text);
+
+    const card = document.createElement("div"); card.className = "card";
+    const head = document.createElement("div"); head.className = "head";
+    head.append(avatarEl(name, t.screen_name, t.a_avatar));
+    const who = document.createElement("div"); who.className = "who";
+    const l1 = document.createElement("div"); l1.className = "line1";
+    const nb = document.createElement("b"); nb.textContent = name;
+    nb.title = "@" + t.screen_name + " · 点击只看此人";
+    nb.onclick = () => { state.author = t.screen_name; updateAuthorBar(); loadFeed(); window.scrollTo({top:0,behavior:"smooth"}); };
+    const hd = document.createElement("span"); hd.className = "h"; hd.textContent = "@" + t.screen_name;
+    hd.onclick = nb.onclick;
+    const badge = document.createElement("span"); badge.className = "badge b-" + cat;
+    badge.textContent = (CATS[cat] ? CATS[cat] + " " : "") + cat;
+    const time = document.createElement("div"); time.className = "time"; time.textContent = relTime(t.created_at);
+    time.title = t.created_at;
+    l1.append(nb, hd, badge);
+    if (state.sort === "best"){
+      const sc = document.createElement("span"); sc.className = "badge score";
+      sc.textContent = "⭐ " + Number(t.score).toFixed(1);
+      sc.title = "价值分 = 互动热度(对数) + 内容量 + 原创;已过滤转推与低互动短帖";
+      l1.append(sc);
+    }
+    who.append(l1);
+    head.append(who, time);
+    card.append(head);
+
+    if (by){
+      const rt = document.createElement("div"); rt.className = "rtline";
+      rt.append("🔁 转推 ");
+      const rb = document.createElement("b"); rb.textContent = by;
+      rt.append(rb);
+      card.append(rt);
+    }
+    const text = document.createElement("div"); text.className = "text";
+    richText(text, body);
+    card.append(text);
+
+    if (t.media_url && !t.media_url.startsWith("RT")){
+      const img = document.createElement("img"); img.className = "pic";
+      img.src = t.media_url; img.loading = "lazy";
+      card.append(img);
+    }
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.innerHTML = `💬 ${fmtN(t.replies)} &nbsp;♻️ ${fmtN(t.retweets)} &nbsp;❤️ ${fmtN(t.favorites)} &nbsp;👁 ${fmtN(t.views)}`;
+    const link = document.createElement("a"); link.className = "open";
+    link.href = `https://x.com/${t.screen_name}/status/${t.tweet_id}`; link.target = "_blank";
+    link.textContent = "在 X 上查看 ↗";
+    meta.append(link);
+    card.append(meta);
+    feed.append(card);
+  }
+}
+
+async function loadAccounts(){
+  const data = await api("/api/accounts");
+  acctIndex = {};
+  data.accounts.forEach(a => acctIndex[a.screen_name] = a);
+  const box = $("#accts"); box.innerHTML = "";
+  for (const a of data.accounts){
+    const row = document.createElement("div"); row.className = "acct";
+    row.append(avatarEl(a.name, a.screen_name, a.avatar));
+    const n = document.createElement("div"); n.className = "n";
+    n.onclick = () => { state.author = a.screen_name; updateAuthorBar(); loadFeed();
+                        $("#panel").classList.remove("open"); window.scrollTo({top:0,behavior:"smooth"}); };
+    n.style.cursor = "pointer";
+    const b = document.createElement("b"); b.textContent = (a.name || a.screen_name) + " ";
+    const s = document.createElement("span");
+    s.textContent = "@" + a.screen_name + " · " + a.category + " · " + a.n + " 条";
+    n.append(b, s);
+    if (a.last_error){
+      const e = document.createElement("div"); e.className = "err"; e.textContent = a.last_error;
+      n.append(e);
+    }
+    const sw = document.createElement("div"); sw.className = "switch" + (a.track ? " on" : "");
+    sw.innerHTML = "<i></i>"; sw.title = "是否每日自动抓取";
+    sw.onclick = async () => {
+      await api("/api/accounts/toggle", {method:"POST", body: JSON.stringify({screen_name:a.screen_name, track: !a.track})});
+      loadAccounts(); loadStatus();
+    };
+    const go = document.createElement("button"); go.className = "mini"; go.textContent = "抓";
+    go.title = "立即抓取此人最新推文";
+    go.onclick = async () => {
+      go.textContent = "…";
+      await api("/api/refresh", {method:"POST", body: JSON.stringify({handles:[a.screen_name]})});
+      go.textContent = "抓"; loadFeed(); loadStatus(); loadAccounts();
+    };
+    row.append(n, sw, go);
+    box.append(row);
+  }
+}
+
+document.querySelectorAll(".chip[data-r]").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".chip[data-r]").forEach(x => x.classList.remove("on"));
+  c.classList.add("on"); state.range = c.dataset.r; loadFeed();
+});
+document.querySelectorAll(".chip.sort").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".chip.sort").forEach(x => x.classList.remove("on"));
+  c.classList.add("on"); state.sort = c.dataset.s; loadFeed();
+});
+$("#tog-dry").onclick = function(){
+  state.dry = this.classList.toggle("on");
+  loadFeed();
+};
+$("#author-clear").onclick = () => { state.author = null; updateAuthorBar(); loadFeed(); };
+$("#search").oninput = () => { clearTimeout(window._st); window._st = setTimeout(() => { state.q = $("#search").value; loadFeed(); }, 300); };
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== $("#search")){ e.preventDefault(); $("#search").focus(); }
+});
+$("#btn-refresh").onclick = async function(){
+  this.disabled = true; this.textContent = "刷新中…";
+  const r = await api("/api/refresh", {method:"POST", body:"{}"});
+  this.disabled = false; this.textContent = "刷新";
+  toast(r.busy ? "已有刷新在进行中" : `完成:成功 ${r.ok?.length||0} 人` + (r.failed?.length ? `,失败 ${r.failed.length} 人` : ""));
+  loadFeed(); loadStatus(); loadAccounts();
+};
+$("#fab").onclick = () => { $("#panel").classList.add("open"); loadAccounts(); };
+$("#pclose").onclick = () => $("#panel").classList.remove("open");
+
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), 4000);
+}
+
+loadStatus(); loadFeed();
+setInterval(loadStatus, 60000);
+</script>
+</body>
+</html>
